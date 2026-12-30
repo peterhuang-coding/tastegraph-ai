@@ -49,21 +49,7 @@ MISSING_PAGE_RETRY_SECONDS = 30 * 24 * 60 * 60
 # Domains that are noise / off-brand for the editorial/brutalist aesthetic.
 # Historical IKEA pollution alone was 53% of all crawled URLs — never let
 # that happen again. Hard-skip in fetch_page().
-SKIP_DOMAINS = {
-    "www.ikea.com", "ikea.com",
-    "www.taobao.com", "taobao.com",
-    "www.tmall.com", "tmall.com",
-    "www.jd.com", "jd.com",
-    "www.amazon.com", "amazon.com",
-    "www.ebay.com", "ebay.com",
-    "www.aliexpress.com", "aliexpress.com",
-    "www.pinterest.com", "pinterest.com",  # 80% bot-blocked + low editorial
-    "www.facebook.com", "facebook.com",
-    "www.instagram.com", "instagram.com",
-    "www.twitter.com", "twitter.com", "x.com",
-    "www.tiktok.com", "tiktok.com",
-    "www.reddit.com", "reddit.com",
-}
+from taste_graph_ai.services.source_policy import SKIP_DOMAINS, is_skipped_domain as _is_skipped_domain
 
 # Domains that are on-brand but lower priority — only fetch if budget allows.
 LOW_PRIORITY_DOMAINS = {
@@ -387,20 +373,7 @@ def save_dedup(keys: set[str], stats: dict):
 
 # ── Page fetcher ─────────────────────────────────────────────
 
-def _is_skipped_domain(domain: str) -> bool:
-    """True if domain (or any parent domain) is in SKIP_DOMAINS."""
-    if domain in SKIP_DOMAINS:
-        return True
-    # Match subdomains: news.ikea.com → ikea.com
-    parts = domain.split(".")
-    for i in range(len(parts)):
-        parent = ".".join(parts[i:])
-        if parent in SKIP_DOMAINS:
-            return True
-    return False
-
-
-def fetch_page(url: str) -> dict:
+def fetch_page(url: str, *, article_images=False) -> dict:
     """Fetch page metadata + extract child links for deep discovery."""
     if not url or not url.startswith("http"):
         return {}
@@ -460,9 +433,16 @@ def fetch_page(url: str) -> dict:
         ma = soup.find("meta", attrs={"name":"author"})
         if ma and ma.get("content"): result["author"] = ma["content"][:200]
 
+        if article_images:
+            from taste_graph_ai.source_lab.scope import focus_images
+            image_nodes, result["image_scope"] = focus_images(
+                soup, result["page_kind"] == "detail", page_url, canonical_url)
+        else:
+            image_nodes = soup.find_all("img")
+
         # Alt texts (kept for cheap quality signal — limit 5)
         alts = []
-        for img in soup.find_all("img"):
+        for img in image_nodes:
             a = (img.get("alt") or "").strip()
             if a and 2 < len(a) < 100: alts.append(a)
             if len(alts) >= 5: break
@@ -472,7 +452,7 @@ def fetch_page(url: str) -> dict:
         # Capture src + alt + width hint so downstream CLIP/select can score.
         images = []
         seen_src = set()
-        for img in soup.find_all("img"):
+        for img in image_nodes:
             src = (img.get("src") or img.get("data-src") or img.get("data-lazy-src") or "").strip()
             if not src: continue
             # Relative paths resolve against the actual fetched page after redirects.
@@ -570,6 +550,8 @@ signal.signal(signal.SIGTERM, _sig)
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="6-Hour Crawler Loop with Deep Discovery")
+    parser.add_argument("--article-images", action="store_true",
+                        help="exclude navigational and recommended images before the per-page cap")
     parser.add_argument("--duration-hours", type=float, default=6)
     parser.add_argument("--rate-limit", type=int, default=400,
                         help="Max requests per hour (default: 400 = ~9s/req, 2000/5h)")
@@ -711,7 +693,7 @@ def main() -> int:
             }
 
             if url and url.startswith("http"):
-                meta = fetch_page(url)
+                meta = fetch_page(url, article_images=True) if args.article_images else fetch_page(url)
                 if meta.get("_error"):
                     record["status"] = "fetch_error"
                     record["error"] = meta["_error"]
@@ -732,6 +714,8 @@ def main() -> int:
                         record["next_retry_at"] = entry["next_retry_at"]
                         save_retry_state(retry_state)
                 else:
+                    if "image_scope" in meta:
+                        record["image_scope"] = meta["image_scope"]
                     record["page_title"] = meta.get("title", "")
                     record["page_description"] = meta.get("description", "")
                     record["og_image"] = meta.get("og_image", "")

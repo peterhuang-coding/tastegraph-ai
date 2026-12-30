@@ -1,0 +1,2328 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src file: data:; base-uri 'none'; form-action 'none'; connect-src 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>TAPE 取材室</title>
+    <style>
+      :root {
+        --ink: #141514;
+        --dim: #5d6262;
+        --paper: #f8f8f5;
+        --line: #c9cdca;
+        --blue: #1649cb;
+        --muted: #ebeeea;
+        --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scrollbar-gutter: stable;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          15px/1.55 -apple-system,
+          BlinkMacSystemFont,
+          "PingFang SC",
+          "Hiragino Sans GB",
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      button,
+      input,
+      select {
+        color: inherit;
+        font: inherit;
+      }
+      button {
+        border: 0;
+        padding: 0;
+        background: transparent;
+        cursor: pointer;
+        text-align: inherit;
+      }
+      button:hover,
+      a:hover {
+        color: var(--blue);
+      }
+      button:focus-visible,
+      a:focus-visible,
+      input:focus-visible,
+      select:focus-visible {
+        outline: 3px solid var(--blue);
+        outline-offset: 3px;
+      }
+      a {
+        color: inherit;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        text-decoration-thickness: 1px;
+      }
+      button:disabled {
+        cursor: default;
+        opacity: 0.38;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      figure {
+        margin: 0;
+      }
+      a,
+      div,
+      p,
+      button,
+      h1,
+      h2,
+      h3 {
+        overflow-wrap: anywhere;
+      }
+      input,
+      button,
+      a {
+        touch-action: manipulation;
+      }
+      .wrap {
+        max-width: 1504px;
+        margin: auto;
+        padding: 0 clamp(24px, 4.1vw, 70px);
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        gap: 27px;
+        height: 83px;
+        border-bottom: 2px solid #161615;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        font-weight: 760;
+        font-size: 19px;
+        letter-spacing: 1px;
+        white-space: nowrap;
+      }
+      .brand b {
+        font-family: Arial;
+        font-size: 32px;
+        letter-spacing: -2px;
+        font-weight: 950;
+        display: flex;
+      }
+      .brand img {
+        width: 108px;
+        display: block;
+        filter: brightness(0);
+      }
+      .topnav {
+        display: flex;
+        gap: 32px;
+        margin: 0 auto;
+        align-items: stretch;
+        height: 100%;
+      }
+      .topnav button {
+        font-size: 15px;
+        color: var(--dim);
+        font-weight: 570;
+        position: relative;
+      }
+      .topnav button.on {
+        color: var(--ink);
+        font-weight: 730;
+      }
+      .topnav button.on:after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: -2px;
+        height: 4px;
+        background: var(--blue);
+      }
+      .date {
+        font: 13px var(--mono);
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        white-space: nowrap;
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        display: inline-block;
+        background: #f33823;
+      }
+      .mono,
+      .tag,
+      .minor,
+      .source time {
+        font: 12px/1.5 var(--mono);
+        letter-spacing: 0.02em;
+      }
+      .minor {
+        color: var(--dim);
+      }
+      .tabs {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        border-bottom: 1px solid var(--line);
+      }
+      .tabs button {
+        display: flex;
+        align-items: baseline;
+        justify-content: center;
+        gap: 10px;
+        padding: 21px 0 20px;
+        white-space: nowrap;
+        font-weight: 620;
+        font-size: 14px;
+      }
+      .tabs span {
+        font: 12px var(--mono);
+        color: #808482;
+      }
+      .tabs button.on,
+      .tabs button.on span {
+        color: var(--blue);
+      }
+      .tabs button.on:after {
+        content: "↘";
+        font-weight: 600;
+      }
+      .spread {
+        display: grid;
+        grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
+        gap: clamp(34px, 5vw, 94px);
+        padding: 34px 0 32px;
+      }
+      .gallery {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 72px;
+        align-content: start;
+        gap: 13px;
+      }
+      .hero {
+        position: relative;
+        background: #e8e8e4;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        max-height: 730px;
+        width: 100%;
+        aspect-ratio: 3/4;
+        overflow: hidden;
+        cursor: zoom-in;
+      }
+      .hero img,
+      .thumb img,
+      .big img,
+      .tileimg img,
+      .duo img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        display: block;
+      }
+      .hero img {
+        position: absolute;
+        inset: 0;
+      }
+      .rail {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .thumb {
+        background: #e6e7e4;
+        aspect-ratio: 3/4;
+        position: relative;
+        line-height: 0;
+        overflow: hidden;
+      }
+      .thumb img {
+        position: absolute;
+        inset: 0;
+      }
+      .thumb.chosen {
+        outline: 2px solid var(--blue);
+        outline-offset: 2px;
+      }
+      .galcap {
+        grid-column: 1/-1;
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        align-items: baseline;
+        color: var(--dim);
+        font-size: 12px;
+      }
+      .galcap b {
+        color: var(--ink);
+        margin-right: 7px;
+      }
+      .emptyart {
+        aspect-ratio: 4/5;
+        max-height: 660px;
+        background: #162731;
+        color: #fff;
+        display: flex;
+        justify-content: space-between;
+        flex-direction: column;
+        padding: 32px;
+      }
+      .emptyart span {
+        font: 12px var(--mono);
+        letter-spacing: 0.1em;
+      }
+      .emptyart strong {
+        font-size: clamp(46px, 6vw, 90px);
+        letter-spacing: -0.05em;
+        line-height: 0.98;
+      }
+      .emptyart p {
+        font-size: 14px;
+        color: #dae1de;
+      }
+      .lead {
+        padding: 6px 0 0;
+        min-width: 0;
+      }
+      .kicker {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 13px;
+        color: var(--blue);
+        font-weight: 600;
+      }
+      .tag {
+        font-weight: 700;
+        letter-spacing: 0.07em;
+      }
+      .kicker i {
+        width: 28px;
+        height: 1px;
+        background: currentColor;
+      }
+      h1 {
+        font-size: clamp(34px, 3.45vw, 53px);
+        letter-spacing: -0.05em;
+        line-height: 1.18;
+        margin: 23px 0 20px;
+        font-weight: 790;
+        text-wrap: balance;
+      }
+      .intro {
+        font-weight: 420;
+        font-size: clamp(16px, 1.24vw, 19px);
+        line-height: 1.82;
+        max-width: 38em;
+        color: #272b2b;
+      }
+      .subtitle {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 0 0 9px;
+        margin: 25px 0 0;
+        border-bottom: 1px solid var(--ink);
+      }
+      .subtitle h2,
+      .subtitle h3 {
+        font-size: 16px;
+        letter-spacing: 0.015em;
+        font-weight: 725;
+      }
+      .link {
+        font-size: 13px;
+        color: var(--blue);
+        font-weight: 600;
+      }
+      .source {
+        display: grid;
+        grid-template-columns: 88px minmax(0, 1fr) 28px;
+        gap: 11px;
+        border-bottom: 1px solid var(--line);
+        padding: 12px 0;
+        align-items: start;
+      }
+      .source time {
+        color: var(--dim);
+        padding: 2px 0 0;
+      }
+      .source button {
+        font-size: 14px;
+        width: 100%;
+      }
+      .source strong {
+        font-size: 14px;
+        display: block;
+      }
+      .source small {
+        display: block;
+        font-size: 13px;
+        line-height: 1.55;
+        color: var(--dim);
+        margin-top: 2px;
+      }
+      .source a {
+        font-size: 19px;
+        text-decoration: none;
+        text-align: right;
+      }
+      .brief {
+        font-size: 14px;
+        margin-top: 21px;
+        line-height: 1.8;
+      }
+      .brief b {
+        margin-right: 10px;
+      }
+      .note {
+        color: var(--dim);
+        font-size: 13px;
+        line-height: 1.7;
+        margin-top: 11px;
+      }
+      .more {
+        margin: 16px 0 0;
+        display: flex;
+        align-items: center;
+        gap: 17px;
+        flex-wrap: wrap;
+      }
+      .solid {
+        background: var(--ink);
+        color: white;
+        padding: 9px 17px;
+        font-weight: 660;
+        font-size: 14px;
+        text-align: center;
+      }
+      .solid:hover {
+        background: var(--blue);
+        color: white;
+      }
+      .footer {
+        display: flex;
+        justify-content: space-between;
+        gap: 18px;
+        border-top: 1px solid var(--line);
+        color: var(--dim);
+        font-size: 12px;
+        padding: 16px 0 24px;
+      }
+      .pagehead {
+        display: flex;
+        align-items: end;
+        gap: 30px;
+        margin: 36px 0 22px;
+      }
+      .pagehead h1 {
+        margin: 0;
+        font-size: clamp(32px, 3.1vw, 51px);
+      }
+      .pagehead p {
+        color: var(--dim);
+        font-size: 14px;
+      }
+      .tools {
+        padding: 10px 0 21px;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+      }
+      .tools input,
+      .tools select {
+        background: transparent;
+        border: 1px solid #b2b6b3;
+        padding: 10px 12px;
+        border-radius: 0;
+        min-width: 0;
+      }
+      .tools input {
+        flex: 1;
+      }
+      .tools select {
+        max-width: 32%;
+      }
+      .chips {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin: 6px 0 22px;
+      }
+      .chip {
+        padding: 7px 12px;
+        font-size: 13px;
+        background: #eaece8;
+      }
+      .chip.on,
+      .chip:hover {
+        background: #dfe7fb;
+        color: #153d9e;
+      }
+      .columns {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: clamp(28px, 4vw, 68px);
+        padding: 0 0 44px;
+      }
+      .columns h2 {
+        font-weight: 710;
+        font-size: 22px;
+        line-height: 1.45;
+      }
+      .well {
+        background: #edefeb;
+        padding: 20px 22px;
+        margin-top: 14px;
+      }
+      .well p {
+        margin-top: 7px;
+        font-size: 14px;
+      }
+      .well .minor {
+        font-size: 12px;
+      }
+      .well b {
+        font-weight: 690;
+      }
+      .item,
+      .peer {
+        display: block;
+        width: 100%;
+        text-align: left;
+        padding: 16px 9px;
+        border-bottom: 1px solid var(--line);
+        line-height: 1.45;
+      }
+      .item.on {
+        border-left: 3px solid var(--blue);
+        background: #e9edf5;
+        color: var(--ink);
+        padding-left: 14px;
+      }
+      .item strong,
+      .peer strong {
+        display: block;
+        margin-top: 5px;
+        font-size: 15px;
+        font-weight: 650;
+      }
+      .item small,
+      .peer small,
+      .small {
+        font-size: 13px;
+        color: var(--dim);
+      }
+      .cue {
+        color: var(--blue);
+        font-size: 12px;
+        font-weight: 650;
+      }
+      .item .cue,
+      .peer .cue {
+        display: block;
+        margin-top: 6px;
+      }
+      .evidence {
+        border-top: 1px solid var(--ink);
+        padding-top: 15px;
+        min-width: 0;
+        position: sticky;
+        top: 15px;
+        align-self: start;
+        max-height: calc(100vh - 30px);
+        overflow: auto;
+        padding-right: 8px;
+        scrollbar-width: thin;
+      }
+      .evidence h2 {
+        margin: 9px 0 13px;
+        line-height: 1.34;
+      }
+      .receipts {
+        margin: 16px 0;
+        font-size: 13px;
+        overflow-wrap: anywhere;
+      }
+      .receipts summary {
+        cursor: pointer;
+        color: var(--blue);
+      }
+      #angles {
+        margin-top: 40px;
+      }
+      #angles .link {
+        line-height: 1.6;
+        text-align: left;
+        max-width: 100%;
+        overflow-wrap: anywhere;
+      }
+      #angles .brief {
+        margin: 28px 0 10px;
+      }
+      #angles .peer {
+        padding: 10px 0;
+      }
+      .profile {
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+        flex-wrap: wrap;
+        padding-top: 16px;
+        border-top: 1px solid #bcbcb7;
+        font-size: 13px;
+        line-height: 1.8;
+      }
+      .profile div {
+        flex: 1;
+        min-width: 150px;
+      }
+      .profile p {
+        margin: 4px 0;
+      }
+      .profile .tileimg {
+        width: 103px;
+        height: 143px;
+      }
+      .profile a,
+      #meta a {
+        color: inherit;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      .photoRow {
+        display: flex;
+        gap: 9px;
+        flex-wrap: wrap;
+        margin: 14px 0 0;
+      }
+      .tileimg {
+        height: 100px;
+        width: 79px;
+        background: #e2e4e0;
+        cursor: zoom-in;
+      }
+      .evidence .chip {
+        padding: 4px 8px;
+        margin: 8px 5px 0 0;
+      }
+      .toolbox {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 13px;
+        padding-bottom: 11px;
+        border-bottom: 1px solid var(--ink);
+      }
+      .space {
+        padding: 26px 0;
+      }
+      .sites {
+        text-align: right;
+        table-layout: fixed;
+        font-variant-numeric: tabular-nums;
+      }
+      .sites :is(th, td) {
+        text-align: right;
+        padding: 9px 1px;
+        font-size: clamp(11px, 1.2vw, 14px);
+      }
+      .sites :is(th, td):first-child {
+        width: 35%;
+        text-align: left;
+        overflow-wrap: anywhere;
+      }
+      .sites .link {
+        font-size: inherit;
+        text-align: left;
+        max-width: 100%;
+      }
+      .sites th:nth-child(3) {
+        width: 15%;
+      }
+      .sites + .note {
+        margin-bottom: 25px;
+      }
+      .smallgrid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 25px;
+      }
+      .figs {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        margin: 24px 0;
+        border-block: 1px solid var(--ink);
+      }
+      .figs div {
+        padding: 17px 0;
+      }
+      .figs strong {
+        display: block;
+        font-size: 33px;
+        letter-spacing: -0.04em;
+      }
+      .figs span {
+        font-size: 13px;
+        color: var(--dim);
+      }
+      table {
+        width: 100%;
+        font-size: 14px;
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        padding: 12px 4px;
+        text-align: left;
+        border-bottom: 1px solid var(--line);
+      }
+      td:last-child {
+        color: var(--blue);
+        font-weight: 650;
+      }
+      .bar {
+        height: 7px;
+        display: flex;
+        margin: 10px 0;
+        gap: 2px;
+      }
+      .bar i {
+        height: 7px;
+        background: #1841b0;
+      }
+      .bar i:nth-child(even) {
+        background: #96aada;
+      }
+      .legend {
+        font-size: 12px;
+        color: var(--dim);
+        margin: 6px 0 18px;
+      }
+      .duo {
+        display: grid;
+        gap: 9px;
+        grid-template-columns: 1fr 1fr;
+      }
+      .duo button {
+        background: #eaece8;
+        height: 200px;
+        cursor: zoom-in;
+        min-width: 0;
+      }
+      .duo img {
+        object-fit: contain;
+      }
+      dialog {
+        position: fixed;
+        border: none;
+        margin: auto;
+        background: #121313;
+        color: white;
+        padding: 14px;
+        max-width: min(94vw, 1100px);
+        max-height: 96vh;
+      }
+      dialog::backdrop {
+        background: rgba(0, 0, 0, 0.78);
+      }
+      dialog img {
+        max-height: 76vh;
+        max-width: 86vw;
+        object-fit: contain;
+        display: block;
+        margin: auto;
+      }
+      dialog button {
+        font-size: 16px;
+        color: white;
+        padding: 8px 15px;
+      }
+      dialog button:hover {
+        color: #b8ceff;
+      }
+      .dlgbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 14px;
+      }
+      .dlgmeta {
+        font: 12px/1.5 var(--mono);
+        margin: 7px 2px;
+        max-width: 80vw;
+        word-break: break-all;
+        color: #dddedb;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .load {
+        padding: 70px 0;
+        color: var(--dim);
+      }
+      @media (max-width: 1080px) {
+        .topnav {
+          gap: 18px;
+        }
+        .head {
+          gap: 14px;
+        }
+        .gallery {
+          grid-template-columns: minmax(0, 1fr) 52px;
+        }
+        .source {
+          grid-template-columns: 77px minmax(0, 1fr) 24px;
+        }
+        .tabs button {
+          gap: 5px;
+          font-size: 13px;
+        }
+        .spread {
+          gap: 32px;
+        }
+        .brand img {
+          width: 86px;
+        }
+        .brand {
+          font-size: 16px;
+        }
+        .topnav button {
+          font-size: 14px;
+        }
+        h1 {
+          font-size: 32px;
+        }
+      }
+      @media (max-width: 840px) {
+        html {
+          scrollbar-gutter: auto;
+        }
+        .wrap {
+          padding: 0 19px;
+        }
+        .head {
+          height: auto;
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          padding: 18px 0 0;
+          gap: 16px;
+        }
+        .topnav {
+          grid-column: 1/-1;
+          grid-row: 2;
+          display: flex;
+          width: 100%;
+          justify-content: space-between;
+        }
+        .topnav button {
+          padding: 0 0 12px;
+        }
+        .date {
+          justify-self: end;
+          font-size: 11px;
+        }
+        .tabs {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          padding: 10px 0;
+          row-gap: 5px;
+        }
+        .tabs button {
+          font-size: 12px;
+          gap: 4px;
+          padding: 5px 0 5px;
+          justify-content: start;
+        }
+        .tabs button span {
+          font-size: 10px;
+        }
+        .tabs button.on:after {
+          display: none;
+        }
+        .spread,
+        .columns,
+        .smallgrid {
+          grid-template-columns: 1fr;
+          gap: 20px;
+        }
+        .spread {
+          padding: 18px 0;
+        }
+        .gallery {
+          grid-template-columns: minmax(0, 1fr) min(13vw, 72px);
+          gap: 12px;
+          max-width: 580px;
+          margin: auto;
+          width: 100%;
+        }
+        .thumb {
+          max-height: 94px;
+        }
+        .rail {
+          gap: 10px;
+        }
+        .galcap {
+          font-size: 11px;
+        }
+        .hero {
+          max-height: 540px;
+        }
+        .lead {
+          padding: 0;
+        }
+        h1 {
+          font-size: clamp(29px, 7vw, 39px);
+          margin: 13px 0;
+        }
+        .intro {
+          font-size: 16px;
+        }
+        .pagehead {
+          display: block;
+          margin: 23px 0 12px;
+        }
+        .pagehead p {
+          margin-top: 9px;
+        }
+        .figs {
+          grid-template-columns: 1fr 1fr;
+          margin: 19px 0;
+        }
+        .figs strong {
+          font-size: 27px;
+        }
+        .figs div {
+          padding: 11px 0;
+        }
+        .tools {
+          flex-wrap: wrap;
+          gap: 8px;
+        }
+        .tools input {
+          flex-basis: 90%;
+        }
+        .tools select {
+          max-width: 48%;
+          flex: 1;
+        }
+        .chip {
+          font-size: 12px;
+          padding: 6px 10px;
+        }
+        .evidence {
+          position: static;
+          max-height: none;
+          overflow: visible;
+          padding: 15px 0 0;
+        }
+        .evidence:empty {
+          display: none;
+        }
+        .columns {
+          display: flex;
+          flex-direction: column;
+        }
+        .columns .listcol {
+          order: 2;
+        }
+        .columns .evidence {
+          order: 1;
+          width: 100%;
+        }
+        .listcol {
+          width: 100%;
+        }
+        .footer {
+          flex-wrap: wrap;
+          gap: 6px;
+        }
+        .source {
+          padding: 10px 0;
+          gap: 7px;
+        }
+        .tabs button {
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .duo button {
+          height: 165px;
+        }
+      }
+      @media (max-width: 393px) {
+        .tabs button span {
+          display: none;
+        }
+        .tabs button {
+          font-size: 11.7px;
+        }
+        .brand img {
+          width: 76px;
+        }
+        .brand {
+          font-size: 15px;
+          gap: 9px;
+        }
+        .topnav {
+          gap: 10px;
+        }
+        .topnav button {
+          font-size: 13px;
+        }
+        .date {
+          gap: 5px;
+        }
+        .rail {
+          gap: 8px;
+        }
+        .dot {
+          width: 6px;
+          height: 6px;
+        }
+      }
+      @media (min-width: 841px) {
+        .feature {
+          position: sticky;
+          top: 22px;
+          align-self: start;
+        }
+        .feature h1 {
+          font-size: clamp(30px, 2.65vw, 42px);
+        }
+      }
+      @media (max-width: 840px) {
+        .feature {
+          order: -1;
+        }
+        .topnav {
+          gap: 7px;
+        }
+        .topnav button {
+          font-size: clamp(11px, 3.3vw, 14px);
+        }
+        .footer {
+          font-size: 11px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="head">
+        <button class="brand" data-nav="home"><b>{{WORDMARK}}</b>取材室</button>
+        <nav class="topnav" aria-label="页面">
+          <button data-nav="home">选题手记</button><button data-nav="news">新闻筛选</button
+          ><button data-nav="cross">新旧关联</button><button data-nav="all">资料库</button
+          ><button data-nav="check">采集对照</button>
+        </nav>
+        <div class="date"><i class="dot"></i><span id="stamp">LOCAL</span></div>
+      </header>
+      <main id="root"><p class="load" role="status">正在打开本地索引…</p></main>
+      <footer class="footer">
+        <span>内部研究　/　图像仅供选题核对，刊用前单独核实出处与使用条件。</span
+        ><span id="total" class="minor"></span>
+      </footer>
+    </div>
+    <dialog id="zoom" aria-label="查看素材">
+      <div class="dlgbar">
+        <button id="prev" aria-label="上一张">←</button><b id="zoomname"></b
+        ><button id="next" aria-label="下一张">→</button><button id="close">关闭 ×</button>
+      </div>
+      <img alt="" id="big" />
+      <p class="dlgmeta" id="meta"></p>
+    </dialog>
+    <script id="blob" type="application/octet-stream">
+      {{DATA}}
+    </script>
+    <script>
+      "use strict";
+
+      const $ = (s) => document.querySelector(s),
+        root = $("#root"),
+        zoom = $("#zoom");
+      const esc = (x) =>
+        String(x ?? "").replace(
+          /[&<>"']/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+        );
+      const nf = (x) => Number(x).toLocaleString("en-US"),
+        pad = (x) => String(x).padStart(2, "0");
+      const go = (url, label, tip = "打开来源") =>
+        /^https?:\/\//.test(url)
+          ? '<a href="' +
+            esc(url) +
+            '" target="_blank" rel="noopener noreferrer" aria-label="' +
+            esc(tip) +
+            '">' +
+            esc(label) +
+            "</a>"
+          : "";
+      const role = {
+        desk: "编辑案头",
+        watch: "待核线索",
+        signal: "历史线索",
+        archive: "旧库报道",
+        entity: "开放知识库",
+        collection: "博物馆",
+        brand: "品牌原文",
+        release: "发布稿",
+        media: "媒体订阅",
+        release_index: "发布索引",
+        brand_index: "品牌目录",
+      };
+      const levels = {
+        two_headlines: "标题多项吻合",
+        named_subject: "同一专名或系列",
+        same_bytes: "同一文件",
+        motif: "题材相近",
+        background: "背景交集",
+        repeat: "同题待查转载",
+      };
+      const fields = { title: "标题", brand: "品牌字段", sku: "货号", excerpt: "原文提要", alt: "图注" };
+      const rights = {
+        attribution_review: "署名与相同方式共享 · 待核",
+        local: "本地存档 · 待核使用范围",
+        check_terms: "来源条款待查",
+        editorial_review: "编辑用途待核",
+        cc0: "馆方标注 CC0",
+        lead_only: "新闻配图 · 仅供研究",
+      };
+      const prop = { P355: "子公司", P749: "母组织", P127: "所有者", P112: "创立者", P361: "所属整体" };
+      const qnames = { Q483915: "Nike", Q319515: "Converse", Q3895: "Adidas" };
+      let X,
+        D,
+        P,
+        S,
+        C,
+        M,
+        links,
+        story = 0,
+        photo = 0,
+        section = "home",
+        gallery = [],
+        zoompos = 0,
+        searchTerms,
+        cross = [],
+        filtered = [],
+        shown = 0,
+        active = null,
+        historyDocs = [];
+      const state = {
+        cross: { q: "", tier: "", host: "", kind: "" },
+        all: { q: "", tier: "", host: "", kind: "" },
+      };
+      const lower = (t) => t.normalize("NFKC").toLowerCase().replace(/[’]/g, "'");
+      const html = (selector, s) => ($(selector).innerHTML = s);
+      const image = (sha, label) =>
+        '<img draggable="false" src="' + esc(M[sha].src) + '" alt="' + esc(label) + '">';
+      function heading(title, info) {
+        return '<div class="pagehead"><h1>' + esc(title) + "</h1><p>" + esc(info) + "</p></div>";
+      }
+      function sub(title, link = "") {
+        return '<div class="subtitle"><h2>' + esc(title) + "</h2>" + link + "</div>";
+      }
+      function stage() {
+        const cases = C.stories,
+          s = cases[story];
+        const tabs = cases
+          .map(
+            (c, i) =>
+              '<button data-story="' +
+              i +
+              '" class="' +
+              (i == story ? "on" : "") +
+              '" aria-pressed="' +
+              (i == story) +
+              '"><span>' +
+              pad(i + 1) +
+              "</span>" +
+              esc(c.tab) +
+              "</button>",
+          )
+          .join("");
+        const photos = s.photos;
+        const source = s.sources
+          .map(
+            ([date, site, note, key]) =>
+              '<div class="source"><time>' +
+              esc(date) +
+              '</time><button data-doc="' +
+              key +
+              '"><strong>' +
+              esc(site) +
+              "</strong><small>" +
+              esc(note) +
+              "</small></button>" +
+              go(D[key][1], "↗", "打开 " + site + " 的原文") +
+              "</div>",
+          )
+          .join("");
+        const id = s.sources[s.lead][3];
+        root.innerHTML =
+          '<nav aria-label="选题" class="tabs">' +
+          tabs +
+          '</nav><article class="spread">' +
+          (photos.length
+            ? '<figure class="gallery"><button class="hero" id="hero" aria-label="放大照片"></button><div class="rail">' +
+              photos
+                .map(
+                  ([h, a], i) =>
+                    '<button data-thumb="' +
+                    i +
+                    '" aria-label="' +
+                    esc(a) +
+                    '" class="thumb">' +
+                    image(h, a) +
+                    "</button>",
+                )
+                .join("") +
+              '</div><figcaption class="galcap" id="cap"></figcaption></figure>'
+            : '<div class="emptyart"><span>PHOTO RESEARCH　/　OPEN</span><strong>' +
+              esc(s.tab) +
+              "<br>待配图</strong><p>原文可以回看。<br>还没有核实适合这组对照的照片。</p></div>") +
+          '<div class="lead"><div class="kicker"><span class="tag">' +
+          esc(s.category) +
+          "</span><i></i>" +
+          esc(s.section) +
+          "</div>" +
+          "<h1>" +
+          s.title.map(esc).join("<br>") +
+          '</h1><p class="intro">' +
+          esc(s.standfirst) +
+          "</p>" +
+          sub("取材路径", '<button class="link" data-doc="' + id + '">查关联 ↗</button>') +
+          source +
+          '<p class="brief"><b>编辑笔记</b>' +
+          esc(s.angle) +
+          '</p><p class="note">' +
+          esc(s.note) +
+          "</p>" +
+          (s.extra ? '<p class="note">' + go(s.extra[1], s.extra[0] + " ↗", s.extra[0]) + "</p>" : "") +
+          "</div></article>";
+        if (photos.length) selectPhoto(0);
+      }
+      function selectPhoto(i) {
+        photo = i;
+        const shots = C.stories[story].photos,
+          [sha, label] = shots[i],
+          m = M[sha];
+        html("#hero", image(sha, label));
+        document.querySelectorAll("[data-thumb]").forEach((el, k) => {
+          el.classList.toggle("chosen", k == i);
+          el.setAttribute("aria-pressed", String(k == i));
+        });
+        html(
+          "#cap",
+          '<span><b class="mono">' +
+            pad(i + 1) +
+            " / " +
+            pad(shots.length) +
+            "</b>" +
+            esc(label) +
+            '</span><span class="minor">' +
+            m.w +
+            " × " +
+            m.h +
+            "</span>",
+        );
+      }
+      function originLinks(m) {
+        const label = /creativecommons\.org\/licenses\/by-sa\/4\.0\/?$/.test(m.license)
+          ? "CC BY-SA 4.0 ↗"
+          : "许可说明 ↗";
+        return [go(m.source, "文件出处 ↗"), go(m.license, label, "查看文件许可")].filter(Boolean).join("　");
+      }
+      function portrait(f) {
+        if (!f.portrait) return "";
+        const { sha, source, title } = f.portrait,
+          m = M[sha];
+        return (
+          '<div class="profile"><button class="tileimg" data-img="' +
+          sha +
+          '" data-owner="' +
+          source +
+          '">' +
+          image(sha, title) +
+          "</button><div><b>人物背景</b><p>" +
+          esc(title) +
+          "<br>© " +
+          esc(m.credit) +
+          "　·　原文件</p>" +
+          originLinks(m) +
+          '<br><button class="link" data-compare="' +
+          f.lead +
+          "," +
+          source +
+          '">与展讯对照 ↗</button></div></div>'
+        );
+      }
+      function lightbox(list, i) {
+        gallery = list;
+        zoompos = (i + list.length) % list.length;
+        const [sha, label] = gallery[zoompos],
+          m = M[sha];
+        $("#big").src = m.src;
+        $("#big").alt = label;
+        $("#zoomname").textContent = label + "　" + pad(zoompos + 1) + " / " + pad(list.length);
+        $("#meta").textContent = [
+          rights[m.policy],
+          m.credit,
+          m.w + " × " + m.h,
+          nf(m.n) + " B",
+          "SHA-256 " + sha,
+        ]
+          .filter(Boolean)
+          .join("　");
+        if (m.source || m.license) html("#meta", esc($("#meta").textContent) + "<br>" + originLinks(m));
+        $("#prev").disabled = $("#next").disabled = list.length < 2;
+        if (!zoom.open) zoom.showModal();
+      }
+      function navigate(where, doc = null) {
+        if (!C.stories.length && where == "home") where = "cross";
+        section = where;
+        active = null;
+        historyDocs = [];
+        document.querySelectorAll(".topnav button").forEach((b) => {
+          b.classList.toggle("on", b.dataset.nav == where);
+          if (b.dataset.nav == where) b.setAttribute("aria-current", "page");
+          else b.removeAttribute("aria-current");
+        });
+        if (where == "home") stage();
+        else if (where == "check") check();
+        else if (where == "news") news();
+        else searchView(doc);
+        window.scrollTo(0, 0);
+      }
+      function contrasts() {
+        if (!X.angles?.length) return "";
+        const groups = new Map();
+        for (const row of X.angles) {
+          const k = row.question;
+          if (!groups.has(k)) groups.set(k, []);
+          groups.get(k).push(row);
+        }
+        return (
+          '<div id="angles">' +
+          sub("跨题材对照　" + X.angles.length + " 组") +
+          '<p class="note">两篇报道可以一起讲什么？以下问题由编辑设定，系统按两边的标题筛选。单独列出，不计入直接关联。</p>' +
+          Array.from(groups)
+            .map(
+              ([q, rows]) =>
+                '<h3 class="brief">' +
+                esc(q) +
+                '</h3><button data-doc="' +
+                rows[0].a +
+                '" class="link">A　' +
+                esc(D[rows[0].a][0]) +
+                " ↗</button>" +
+                rows
+                  .map(
+                    (x) =>
+                      '<button class="peer" data-compare="' +
+                      x.a +
+                      "," +
+                      x.b +
+                      '"><span class="cue">B　' +
+                      esc(D[x.b][2]) +
+                      "　对照 ↗</span><strong>" +
+                      esc(D[x.b][0]) +
+                      "</strong></button>",
+                  )
+                  .join(""),
+            )
+            .join("") +
+          "</div>"
+        );
+      }
+      function news() {
+        const L = X.leads,
+          f = C.focus,
+          counts = L.counts;
+        const labels = {
+          archive_material: "设计档案",
+          named_subject: "点名品牌或人物",
+          design_element: "具体设计元素",
+          cross_category: "跨品类",
+          announcement: "发布动态",
+        };
+        const status = { read: "已读原稿", reference: "订阅线索", eligible: "可查正文", held: "暂缓" };
+        const list = L.items
+          .map(
+            (r, index) =>
+              '<button class="item" data-doc="' +
+              r.pos +
+              '"><small class="mono">' +
+              pad(index + 1) +
+              "　" +
+              esc(D[r.pos][2]) +
+              "　" +
+              esc(r.published_at.slice(0, 10)) +
+              "　" +
+              esc(status[r.status]) +
+              "</small><strong>" +
+              esc(r.title) +
+              '</strong><span class="cue">' +
+              Object.keys(r.signals)
+                .map((k) => esc(labels[k]))
+                .join(" · ") +
+              "</span></button>",
+          )
+          .join("");
+        const focus = f
+          ? '<div class="kicker"><span class="tag">AMPLIFY</span><i></i>编辑选读</div><h1>' +
+            esc(f.title) +
+            '</h1><p class="intro">' +
+            esc(f.text) +
+            '</p><p class="note">' +
+            esc(f.label) +
+            "</p>" +
+            sub(
+              "从一条展讯，找到两篇旧文",
+              '<button class="link" data-doc="' + f.lead + '">查看原始记录 ↗</button>',
+            ) +
+            f.prior
+              .map(
+                ([name, text, i]) =>
+                  '<button class="peer" data-compare="' +
+                  f.lead +
+                  "," +
+                  i +
+                  '"><span class="cue">对照两条资料 ↗</span><strong>' +
+                  esc(name) +
+                  "</strong><small>" +
+                  esc(text) +
+                  "</small></button>",
+              )
+              .join("") +
+            '<p class="brief">' +
+            esc(f.note) +
+            '</p><p class="note">' +
+            go(D[f.lead][1], "主办方原稿 ↗") +
+            "　" +
+            go(f.extra[1], f.extra[0] + " ↗") +
+            '</p><div class="well"><b>配图进度</b><p>' +
+            esc(f.images_note) +
+            "</p>" +
+            portrait(f) +
+            "</div>"
+          : "";
+        root.innerHTML =
+          heading(
+            "新闻筛选",
+            "索引窗口为 " +
+              L.hours +
+              " 小时。时间按来源标注的发布时刻，截至 " +
+              L.as_of.slice(0, 16).replace("T", " ") +
+              " UTC。",
+          ) +
+          '<div class="figs">' +
+          [
+            [counts.unique_indexed || 0, "索引与订阅去重后"],
+            [counts.recent || 0, "窗口内有明确时间"],
+            [counts.matched || 0, "符合选题条件"],
+            [L.items.filter((r) => r.status == "read").length, "列表内已读原稿"],
+          ]
+            .map(([n, t]) => "<div><strong>" + nf(n) + "</strong><span>" + t + "</span></div>")
+            .join("") +
+          "</div>" +
+          '<div class="columns"><section><div class="toolbox"><b>编辑阅读顺序</b><small>每个发布方先取一条</small></div><p class="note">档案与展览加 3 分，具名对象、设计元素和跨品类各加 2 分，发布动态加 1 分。分数只用于安排阅读。点标题核对。</p>' +
+          list +
+          '</section><section class="feature">' +
+          focus +
+          contrasts() +
+          "</section></div>";
+      }
+      let pin = null,
+        reading = null;
+      function pairPanel(i) {
+        const start = pin;
+        if (start === null)
+          return (
+            '<div class="more"><button data-pin="' + i + '" class="chip">固定为 A，找另一篇对照</button></div>'
+          );
+        let out =
+          '<div class="well"><div class="toolbox"><b>已固定 A</b><button class="link" data-unpin>取消固定</button></div><p>' +
+          esc(D[start][0]) +
+          "</p>";
+        if (start === i) return out + '<p class="small">从列表或搜索里再选一条作为 B。</p></div>';
+        const l = D[start][8] || {},
+          r = D[i][8] || {},
+          shared = Object.keys(l).filter((t) => t in r);
+        const direct = links[start].find((k) => P[k][0] === i || P[k][1] === i);
+        const same = (D[start][9] || []).filter((h) => (D[i][9] || []).includes(h));
+        out += "<p><b>B　</b>" + esc(D[i][0]) + "</p></div>";
+        if (direct !== undefined) out += proof(direct, start);
+        else
+          out +=
+            '<p class="note">' +
+            (shared.length
+              ? "仅共同出现 " + esc(shared.join(" / ")) + "，未达到直接关联条件。"
+              : "现有证据中没有共同命中词。") +
+            "</p>";
+        const ask = X.angles.find((x) => (x.a == start && x.b == i) || (x.a == i && x.b == start));
+        if (ask) {
+          const left = start == ask.a ? ask.left : ask.right,
+            right = start == ask.a ? ask.right : ask.left;
+          out +=
+            '<div class="well"><b class="cue">跨题材对照</b><p>' +
+            esc(ask.question) +
+            "</p><p>A　" +
+            esc(Object.values(left).join(" / ")) +
+            "<br>B　" +
+            esc(Object.values(right).join(" / ")) +
+            '</p><p class="note">以上是两条标题各自的匹配词。没有证据表明两者存在合作、借鉴或先后影响。</p>' +
+            go(D[start][1], "查看 A 原文 ↗") +
+            "　" +
+            go(D[i][1], "查看 B 原文 ↗") +
+            "</div>";
+        }
+        if (same.length) out += '<p class="note">相同文件 ' + same.length + " 份。仅指完整摘要相同。</p>";
+        const similar = (X.visual?.pairs || []).filter(
+          (p) =>
+            ((D[start][9] || []).includes(p.a) && (D[i][9] || []).includes(p.b)) ||
+            ((D[start][9] || []).includes(p.b) && (D[i][9] || []).includes(p.a)),
+        );
+        if (similar.length)
+          out +=
+            '<p class="brief"><b>构图相近，请复核</b></p>' +
+            similar
+              .slice(0, 3)
+              .map(
+                (p) =>
+                  '<div class="duo">' +
+                  [p.a, p.b]
+                    .map((h) => '<button data-img="' + h + '">' + image(h, "查看相近照片") + "</button>")
+                    .join("") +
+                  '</div><p class="minor">灰度相关 ' +
+                  p.correlation +
+                  " · 感知指纹差异 " +
+                  p.distance63 +
+                  " / 63</p>",
+              )
+              .join("");
+        if (direct === undefined) {
+          const mid = new Map();
+          for (const step of links[start]) {
+            const [a, b, t] = P[step];
+            if (["two_headlines", "named_subject", "same_bytes"].includes(t))
+              mid.set(a === start ? b : a, step);
+          }
+          const paths = [];
+          for (const step of links[i]) {
+            const [a, b, t] = P[step],
+              n = a === i ? b : a;
+            if (!mid.has(n) || !["two_headlines", "named_subject", "same_bytes"].includes(t)) continue;
+            const from = P[mid.get(n)][3],
+              to = P[step][3];
+            if (from.join("|") == to.join("|")) continue;
+            paths.push(
+              '<button class="peer" data-doc="' +
+                n +
+                '"><span class="cue">A　' +
+                esc(from.join(" / ")) +
+                " → " +
+                esc(to.join(" / ")) +
+                "　B</span><strong>" +
+                esc(D[n][0]) +
+                "</strong></button>",
+            );
+            if (paths.length === 3) break;
+          }
+          if (paths.length)
+            out +=
+              sub("可继续查的中间报道") +
+              '<p class="note">仅供下钻，不推断两端存在直接合作。</p>' +
+              paths.join("");
+        }
+        return (
+          out +
+          '<div class="more"><button class="link" data-doc="' +
+          start +
+          '">回看 A 的资料 ↗</button><button class="link" data-pin="' +
+          i +
+          '">改固定这一篇</button></div>'
+        );
+      }
+
+      function searchView(doc) {
+        const b = section == "cross",
+          st = state[section];
+        const samples = b
+          ? ["PUMA", "Shai", "GU", "生肖羊"]
+          : ["Kiko Kostadinov", "MF DOOM", "折叠椅", "磁带", "PUMA", "生肖羊"];
+        const group = b ? S.bridges : role;
+        const options =
+          '<option value="">' +
+          (b ? "全部关联" : "所有类型") +
+          "</option>" +
+          Object.keys(b ? levels : role)
+            .filter((t) => group[t])
+            .map(
+              (t) =>
+                '<option value="' +
+                esc(t) +
+                '">' +
+                esc(b ? levels[t] + " · " + group[t] : role[t]) +
+                "</option>",
+            )
+            .join("");
+        const hosts = Array.from(new Set(b ? cross.map((j) => D[P[j][0]][2]) : D.map((d) => d[2]))).sort();
+        root.innerHTML =
+          heading(
+            b ? "新旧关联" : "资料库",
+            b
+              ? "从 " +
+                  S.external +
+                  " 条外部记录出发，" +
+                  S.live +
+                  " 条连上 " +
+                  S.older +
+                  " 篇旧库资料。默认把同类的重复匹配折成一组，两条标题都点名多个对象的逐条保留。关闭合并可看全部。"
+              : "搜索中、英、日文标题、域名与已收录别名。先看原文，再看关联。",
+          ) +
+          '<div class="tools"><input id="search" autocomplete="off" type="search" aria-label="搜索" placeholder="搜索品牌、系列、人物或来源" value="' +
+          esc(st.q) +
+          '"><select id="kind" aria-label="分类">' +
+          options +
+          '</select><select id="host" aria-label="来源"><option value="">' +
+          (b ? "外部来源" : "全部来源") +
+          "</option>" +
+          hosts.map((h) => "<option>" + esc(h) + "</option>").join("") +
+          '</select><button class="link" data-clear>重置</button></div>' +
+          '<div class="chips">' +
+          samples
+            .map((s) => '<button class="chip" data-key="' + esc(s) + '">' + esc(s) + "</button>")
+            .join("") +
+          (b
+            ? '<button class="chip" data-grouped>合并重复线索</button>'
+            : '<button class="chip" data-media>有核验记录</button><button class="chip" data-external>仅外部采集</button>') +
+          "</div>" +
+          '<div class="columns"><div class="listcol"><div class="toolbox"><b id="matches"></b><span class="minor">' +
+          (b ? "按证据类型排列" : "有明确时间的资料优先") +
+          '</span></div><div id="results"></div><div class="space"><button id="add" class="solid" hidden>再看 40 条</button></div></div><aside class="evidence" id="detail"></aside></div>';
+        $("#kind").value = st.kind;
+        $("#host").value = st.host;
+        let timer;
+        $("#search").oninput = () => {
+          clearTimeout(timer);
+          timer = setTimeout(() => {
+            if ($("#search") && st === state[section]) {
+              st.q = $("#search").value;
+              refresh();
+            }
+          }, 125);
+        };
+        $("#kind").onchange = () => {
+          st.kind = $("#kind").value;
+          refresh();
+        };
+        $("#host").onchange = () => {
+          st.host = $("#host").value;
+          refresh();
+        };
+        $("#add").onclick = appendItems;
+        refresh(doc);
+      }
+      let groupSize = new Map();
+      function firstRead(candidates) {
+        const seen = new Map();
+        for (const j of candidates) {
+          const [, , grade, terms] = P[j];
+          const key = ["two_headlines", "same_bytes", "repeat"].includes(grade)
+            ? j
+            : JSON.stringify([grade, terms]);
+          if (!seen.has(key)) seen.set(key, j);
+          const rep = seen.get(key);
+          groupSize.set(rep, (groupSize.get(rep) || 0) + 1);
+        }
+        return Array.from(seen.values());
+      }
+      function refresh(doc = null) {
+        const b = section == "cross",
+          st = state[section],
+          q = lower(st.q.trim()).split(/\s+/).filter(Boolean);
+        const isMatch = (i) => q.every((w) => searchTerms[i].includes(w));
+        if (b)
+          filtered = cross.filter((j) => {
+            const [i, k, grade] = P[j];
+            return (
+              (!st.kind || grade == st.kind) &&
+              (!st.host || D[i][2] == st.host) &&
+              (!q.length || isMatch(i) || isMatch(k))
+            );
+          });
+        else {
+          filtered = [];
+          for (let i = 0; i < D.length; i++) {
+            const d = D[i];
+            if (
+              (!st.kind || d[3] == st.kind) &&
+              (!st.host || d[2] == st.host) &&
+              (!st.external || d[11]) &&
+              (!st.tier || d[9]) &&
+              isMatch(i)
+            )
+              filtered.push(i);
+          }
+        }
+        if (doc !== null && !b) filtered = [doc, ...filtered.filter((x) => x !== doc)];
+        groupSize = new Map();
+        const raw = filtered.length;
+        if (b) {
+          $("[data-grouped]").classList.toggle("on", !st.expanded);
+          $("[data-grouped]").setAttribute("aria-pressed", String(!st.expanded));
+          if (!st.expanded) filtered = firstRead(filtered);
+        }
+        html(
+          "#matches",
+          nf(raw) +
+            (b
+              ? " 条关联" + (raw !== filtered.length ? "　先读 " + nf(filtered.length) + " 组" : "")
+              : " 条资料"),
+        );
+        html("#results", "");
+        shown = 0;
+        active = null;
+        historyDocs = [];
+        if ($("[data-external]")) $("[data-external]").classList.toggle("on", !!st.external);
+        if ($("[data-media]")) $("[data-media]").classList.toggle("on", !!st.tier);
+        if (!filtered.length) {
+          html("#detail", "");
+          html("#results", '<p class="space">没有匹配项。可以换个品牌名，或清除筛选条件。</p>');
+          $("#add").hidden = true;
+          return;
+        }
+        appendItems();
+        if (innerWidth > 840 || doc !== null) pick(filtered[0], false);
+        else html("#detail", "");
+      }
+      function appendItems() {
+        const b = section == "cross";
+        const list = filtered.slice(shown, shown + 40);
+        shown += list.length;
+        $("#results").insertAdjacentHTML(
+          "beforeend",
+          list
+            .map((j) => {
+              const i = b ? P[j][0] : j,
+                d = D[i];
+              return (
+                '<button class="item" data-select="' +
+                j +
+                '"><small>' +
+                esc(role[d[3]]) +
+                "　" +
+                esc(d[2]) +
+                "　" +
+                esc((d[4] || "").slice(0, 10)) +
+                "</small><strong>" +
+                esc(d[0]) +
+                "</strong>" +
+                (b
+                  ? '<span class="cue">' +
+                    esc(levels[P[j][2]]) +
+                    "　" +
+                    esc(P[j][3].join(" / ")) +
+                    (groupSize.get(j) > 1 ? "　共 " + nf(groupSize.get(j)) + " 条" : "") +
+                    "</span><small>↳ " +
+                    esc(D[P[j][1]][0]) +
+                    "</small>"
+                  : '<span class="cue">' +
+                    links[i].length +
+                    " 条关联" +
+                    (d[9] ? "　·　已核文件 " + d[9].length : "") +
+                    "</span>") +
+                "</button>"
+              );
+            })
+            .join(""),
+        );
+        $("#add").hidden = shown >= filtered.length;
+      }
+      function pick(j, scroll = true) {
+        document
+          .querySelectorAll("[data-select]")
+          .forEach((el) => el.classList.toggle("on", Number(el.dataset.select) == j));
+        active = j;
+        historyDocs = [];
+        if (section == "cross") {
+          const [a, b] = P[j];
+          html(
+            "#detail",
+            '<p class="cue">A　外部来源</p>' +
+              docInfo(a) +
+              proof(j, a) +
+              '<p class="cue space">B　旧库资料</p>' +
+              docInfo(b) +
+              '<p class="more"><button class="solid" data-doc="' +
+              a +
+              '">以 A 继续下钻</button><button class="solid" data-doc="' +
+              b +
+              '">以 B 继续下钻</button></p>',
+          );
+        } else detail(j);
+        if (scroll) windowDetail();
+      }
+      function windowDetail() {
+        $("#detail").scrollTop = 0;
+        if (innerWidth <= 840) $("#detail").scrollIntoView({ block: "start" });
+      }
+
+      function byteRecords(list) {
+        const records = list.filter((h) => !M[h].src);
+        if (!records.length) return "";
+        return (
+          '<details class="receipts"><summary>文件校验单　' +
+          records.length +
+          ' 份</summary><p class="small">无本地预览。下列数据只说明文件读取结果，用图范围另核。</p>' +
+          records
+            .map((h, i) => {
+              const m = M[h];
+              return (
+                "<p>" +
+                pad(i + 1) +
+                "　" +
+                m.w +
+                " × " +
+                m.h +
+                "　" +
+                nf(m.n) +
+                " B<br><small>SHA-256　" +
+                esc(h) +
+                "</small></p>"
+              );
+            })
+            .join("") +
+          "</details>"
+        );
+      }
+      function docInfo(i) {
+        const d = D[i],
+          more = X.detail[i] || {},
+          tags = Object.keys(d[8] || {}),
+          media = d[9] || [];
+        const date = d[4]
+          ? "来源时间 " + d[4].slice(0, 16).replace("T", " ") + " UTC"
+          : more.published_raw
+            ? "原文时间 " + more.published_raw
+            : more.updated_raw
+              ? "页面更新 " + more.updated_raw
+              : more.object_date
+                ? "藏品年代 " + more.object_date
+                : "发布时间未知";
+        return (
+          '<div class="minor">' +
+          esc(d[2]) +
+          "　/　" +
+          esc(role[d[3]]) +
+          "</div><h2>" +
+          esc(d[0]) +
+          '</h2><div class="toolbox"><span class="small">' +
+          esc(date) +
+          "</span>" +
+          go(d[1], "原文 ↗", "打开原始资料") +
+          "</div>" +
+          "<div>" +
+          tags.map((t) => '<button data-find="' + esc(t) + '" class="chip">' + esc(t) + "</button>").join("") +
+          "</div>" +
+          (tags.length
+            ? '<p class="note">' +
+              tags.map((t) => esc((fields[d[8][t][1]] || d[8][t][1]) + "「" + d[8][t][2] + "」")).join("　") +
+              "</p>"
+            : "") +
+          (d[5] ? '<p class="note">旧库挂接 ' + d[5] + " 个图片 ID，可能含推荐栏图片。</p>" : "") +
+          (d[10]
+            ? '<p class="note">图片线索　' +
+              Object.entries(d[10])
+                .map(([k, v]) => esc(rights[k]) + " × " + v)
+                .join("　") +
+              "</p>"
+            : "") +
+          (more.references?.length
+            ? '<div class="well"><b>报道引用的外部页面</b>' +
+              more.references
+                .map((x) => "<p>" + go(x.url, x.label + " ↗", "查看原文引用") + "　" + esc(x.host) + "</p>")
+                .join("") +
+              '<p class="note">从这条订阅的正文提取，链接需逐条核实。</p></div>'
+            : "") +
+          (more.license_label
+            ? '<p class="note">' +
+              esc(more.license_label) +
+              "　" +
+              media.map((h) => esc(M[h].credit) + "　" + originLinks(M[h])).join("　") +
+              "</p>"
+            : "") +
+          (media.length
+            ? '<div class="photoRow">' +
+              media
+                .filter((h) => M[h].src)
+                .map(
+                  (h) =>
+                    '<button class="tileimg" data-img="' +
+                    h +
+                    '" data-owner="' +
+                    i +
+                    '">' +
+                    image(h, "查看文件 " + h.slice(0, 8)) +
+                    "</button>",
+                )
+                .join("") +
+              '</div><p class="note">已核文件 ' +
+              media.length +
+              " 份，当前可看 " +
+              media.filter((h) => M[h].src).length +
+              " 份。仍需逐张看内容与出处。</p>"
+            : "") +
+          byteRecords(media) +
+          '<p class="note">采录日 ' +
+          esc(d[7]) +
+          " UTC　·　" +
+          d[6] +
+          " 份记录" +
+          (more.object_id ? "　·　" + esc(more.object_id) : "") +
+          (more.terms ? "　" + go(more.terms, "使用说明 ↗") : "") +
+          "</p>"
+        );
+      }
+      function proof(j, from) {
+        const p = P[j],
+          [a, b, level, terms] = p,
+          i = from,
+          k = from == a ? b : a;
+        const labels = terms
+          .map((t) => {
+            const f = D[i][8][t],
+              g = D[k][8][t];
+            return (
+              "<p><b>" +
+              esc(t) +
+              "</b>　" +
+              esc(
+                (fields[f[1]] || f[1]) + "「" + f[2] + "」 → " + (fields[g[1]] || g[1]) + "「" + g[2] + "」",
+              ) +
+              "</p>"
+            );
+          })
+          .join("");
+        const facts = (p[5] || [])
+          .map(
+            ([a, r, b, count]) =>
+              "<p>" +
+              go("https://www.wikidata.org/wiki/" + a, qnames[a] || a) +
+              "　" +
+              esc(prop[r] || r) +
+              "　" +
+              esc(qnames[b] || b) +
+              '　<span class="minor">' +
+              count +
+              " 条引证</span></p>",
+          )
+          .join("");
+        const warning = {
+          two_headlines: "两个标题都点到了这些对象，具体合作另核。",
+          named_subject: "标题提到同一个名字或系列。请核对人物、同名品牌和具体版本。",
+          motif: "仅供视觉对照，无法据此判断谁受了谁的影响。",
+          background: "部分关键词来自提要，或两边谈的主角不同。",
+          repeat: "标题高度重复，请先查首发与转载链。",
+          same_bytes: "核对原图来源和首发，文件相同不代表可刊用。",
+        };
+        return (
+          '<div class="well"><b class="cue">' +
+          esc(levels[level]) +
+          "</b>" +
+          labels +
+          (p[6].length ? '<p class="minor">' + esc(p[6].join(", ")) + "</p>" : "") +
+          '<p class="small">' +
+          esc(warning[level]) +
+          "</p>" +
+          (facts
+            ? "<p><b>Wikidata 关系线索</b></p>" +
+              facts +
+              '<p class="small">请查年报和有效期。不能由集团关系推断代言条款。</p>'
+            : "") +
+          "</div>"
+        );
+      }
+      function detail(i, via = null) {
+        reading = i;
+        const list = links[i],
+          j = historyDocs[historyDocs.length - 1],
+          back = historyDocs.length > 0;
+        html(
+          "#detail",
+          (back ? '<button class="link" data-back>← 返回上条资料</button>' : "") +
+            docInfo(i) +
+            pairPanel(i) +
+            (via !== null ? proof(via, j) : "") +
+            sub("关联资料　" + list.length, '<button class="link" data-idx>回到列表 ↑</button>') +
+            '<div id="peers"></div><div class="space"><button id="morePeers" class="link">继续查看 ↓</button></div>',
+        );
+        let pos = 0;
+        function nextBatch() {
+          const group = list.slice(pos, pos + 10);
+          pos += group.length;
+          $("#peers").insertAdjacentHTML(
+            "beforeend",
+            group
+              .map((k) => {
+                const p = P[k],
+                  n = p[0] == i ? p[1] : p[0],
+                  d = D[n];
+                return (
+                  '<button class="peer" data-step="' +
+                  k +
+                  '" data-from="' +
+                  i +
+                  '"><small>' +
+                  esc(d[2]) +
+                  "　" +
+                  esc((d[4] || "").slice(0, 10)) +
+                  "</small><strong>" +
+                  esc(d[0]) +
+                  '</strong><span class="cue">' +
+                  esc(levels[p[2]]) +
+                  "　" +
+                  esc(p[3].join(" / ")) +
+                  "</span></button>"
+                );
+              })
+              .join(""),
+          );
+          $("#morePeers").hidden = pos >= list.length;
+        }
+        nextBatch();
+        $("#morePeers").onclick = nextBatch;
+        if (!list.length)
+          html(
+            "#peers",
+            '<p class="note">暂时没有满足条件的关联。可以点击上方词条检索，或用相近的称呼查找。</p>',
+          );
+        windowDetail();
+      }
+      function sourcesTable() {
+        const rows = S.by_source || [];
+        if (!rows.length) return "";
+        const verified = Object.values(S.verified_bytes || {}).reduce((a, b) => a + b, 0);
+        const summary =
+          '<p class="note">采到 ' +
+          nf(S.assets) +
+          " 条图址记录，实测 " +
+          nf(verified) +
+          " 份文件。只抽查了一部分。表中按报道所属网站统计，未请求的图不算失败。点击来源可查对应外部资料。</p>";
+        return (
+          sub("各来源带来了什么") +
+          '<table class="sites"><thead><tr><th>原始网站</th><th>资料</th><th>连旧库</th><th>图址</th><th>已核</th><th>留存</th></tr></thead><tbody>' +
+          rows
+            .map(
+              (x) =>
+                '<tr><td><button class="link" data-source="' +
+                esc(x.host) +
+                '">' +
+                esc(x.host) +
+                "</button></td>" +
+                [x.documents, x.connected, x.image_urls, x.verified, x.private_files]
+                  .map((n) => "<td>" + nf(n) + "</td>")
+                  .join("") +
+                "</tr>",
+            )
+            .join("") +
+          "</tbody></table>" +
+          summary
+        );
+      }
+      function check() {
+        const c = X.compare,
+          z = X.visual;
+        let chart = '<p class="note">尚未生成同库对照。</p>';
+        if (c) {
+          const a = c.fifo,
+            b = c.balanced,
+            max = (o) => Math.max(0, ...Object.values(o.hosts));
+          const rows = [
+            ["选中候选", a.rows, b.rows],
+            ["覆盖域名", Object.keys(a.hosts).length, Object.keys(b.hosts).length],
+            ["来源页面", a.pages, b.pages],
+            ["最大单站占用", max(a), max(b)],
+            ["48 小时内首次发现", a.recent_48h, b.recent_48h],
+            ["缺少来源 ID", a.missing_source_id, b.missing_source_id],
+          ];
+          chart =
+            "<table><thead><tr><th>同一时点抽取</th><th>原队列</th><th>新规则</th></tr></thead><tbody>" +
+            rows.map((r) => "<tr>" + r.map((v) => "<td>" + esc(v) + "</td>").join("") + "</tr>").join("") +
+            '</tbody></table><p class="note">' +
+            esc(c.as_of.slice(0, 19).replace("T", " ")) +
+            " 北京时间。只比较候选构成，未执行这两批下载。发现时间与新闻发布时间分开。</p>";
+          for (const [name, data] of [
+            ["原队列", a],
+            ["新规则", b],
+          ]) {
+            const entries = Object.entries(data.hosts).sort((p, q) => q[1] - p[1]);
+            chart +=
+              '<h3 class="brief">' +
+              name +
+              '</h3><div class="bar">' +
+              entries
+                .map(
+                  ([site, n]) => '<i title="' + esc(site) + " " + n + '" style="flex:' + Number(n) + '"></i>',
+                )
+                .join("") +
+              '</div><p class="legend">' +
+              entries.map(([site, n]) => esc(site) + " " + n).join("　") +
+              "</p>";
+          }
+        }
+        const g = X.scope?.counts;
+        if (g)
+          chart +=
+            sub("没有来源编号的候选") +
+            '<p class="brief">' +
+            nf(g.no_registered_site || 0) +
+            " 条的域名没有登记，另有 " +
+            nf(X.scope.groups.multiple_scopes || 0) +
+            " 条涉及多个来源范围。沿最初的发现页面回查，只有 " +
+            nf(g.review_only_approved || 0) +
+            " 条能指向唯一已批准来源，" +
+            nf(g.review_only_pending || 0) +
+            " 条指向待审来源。全部保留原值。</p>";
+        const compare =
+          z && z.pairs.length
+            ? sub(
+                "相近构图复核",
+                '<span class="minor">' + z.images + " 张 · " + nf(z.comparisons) + " 对</span>",
+              ) +
+              '<div id="twins"></div><p class="note">只提示构图相近，保留原文件。逐对核对人物、视线与物件的细小差异。</p>'
+            : "";
+        root.innerHTML =
+          heading("采集对照", "同一份本地数据，分别按入队先后和新旧分配规则抽取。") +
+          '<div class="figs">' +
+          [
+            [S.external, "外部资料去重后"],
+            [S.live, "接上旧库的外部资料"],
+            [S.pairs, "新旧关联"],
+            [S.available, "可回看的本地原图"],
+          ]
+            .map(([n, l]) => "<div><strong>" + nf(n) + "</strong><span>" + l + "</span></div>")
+            .join("") +
+          "</div>" +
+          '<div class="columns"><div>' +
+          sourcesTable() +
+          sub("队列分布") +
+          chart +
+          sub("新旧关联的依据") +
+          Object.entries(S.bridges)
+            .map(
+              ([k, n]) =>
+                '<button data-tier="' +
+                esc(k) +
+                '" class="item">' +
+                esc(levels[k]) +
+                "　" +
+                nf(n) +
+                " ↗</button>",
+            )
+            .join("") +
+          "</div>" +
+          "<div>" +
+          sub("资料来源与限制") +
+          (C.limits || [])
+            .map(([title, note]) => '<p class="brief"><b>' + esc(title) + "</b>" + esc(note) + "</p>")
+            .join("") +
+          compare +
+          "</div></div>";
+        if (compare) twins(0);
+      }
+      function twins(index) {
+        const list = X.visual.pairs
+          .slice()
+          .sort(
+            (a, b) =>
+              Number(M[b.a].policy === "editorial_review") - Number(M[a.a].policy === "editorial_review"),
+          );
+        const p = list[index];
+        html(
+          "#twins",
+          '<div class="chips">' +
+            list
+              .map(
+                (r, j) =>
+                  '<button class="chip ' +
+                  (index == j ? "on" : "") +
+                  '" data-twin="' +
+                  j +
+                  '">第 ' +
+                  (j + 1) +
+                  " 组</button>",
+              )
+              .join("") +
+            '</div><div class="duo">' +
+            [p.a, p.b]
+              .map((h) => '<button data-img="' + h + '">' + image(h, "对照放大") + "</button>")
+              .join("") +
+            '</div><p class="minor">灰度轮廓相关 ' +
+            p.correlation +
+            "　·　感知指纹差异 " +
+            p.distance63 +
+            " / 63</p>",
+        );
+      }
+      function reset(where, changes = {}) {
+        Object.assign(
+          state[where],
+          { q: "", kind: "", host: "", tier: "", external: false, expanded: false },
+          changes,
+        );
+      }
+      document.addEventListener("click", (event) => {
+        const btn = event.target.closest("button");
+        if (!btn || !D) return;
+        const d = btn.dataset;
+        if ("nav" in d) navigate(d.nav);
+        else if ("story" in d) {
+          story = +d.story;
+          stage();
+        } else if ("thumb" in d) selectPhoto(+d.thumb);
+        else if (btn.id == "hero") lightbox(C.stories[story].photos, photo);
+        else if (btn.id == "prev" || btn.id == "next") lightbox(gallery, zoompos + (btn.id == "prev" ? -1 : 1));
+        else if (btn.id == "close") zoom.close();
+        else if ("pin" in d) {
+          pin = +d.pin;
+          detail(pin);
+        } else if ("unpin" in d) {
+          pin = null;
+          detail(reading);
+        } else if ("compare" in d) {
+          const [a, b] = d.compare.split(",").map(Number);
+          pin = a;
+          reset("all");
+          navigate("all", b);
+        } else if ("doc" in d) {
+          reset("all");
+          navigate("all", +d.doc);
+        } else if ("key" in d) {
+          reset(section, { q: d.key });
+          searchView(null);
+        } else if ("find" in d) {
+          reset("all", { q: d.find });
+          navigate("all");
+        } else if ("source" in d) {
+          reset("all", { host: d.source, external: true });
+          navigate("all");
+        } else if ("tier" in d) {
+          reset("cross", { kind: d.tier, expanded: true });
+          navigate("cross");
+        } else if ("clear" in d) {
+          reset(section);
+          searchView(null);
+        } else if ("grouped" in d) {
+          state.cross.expanded = !state.cross.expanded;
+          refresh();
+        } else if ("external" in d) {
+          state.all.external = !state.all.external;
+          refresh();
+        } else if ("media" in d) {
+          state.all.tier = state.all.tier ? "" : "files";
+          refresh();
+        } else if ("select" in d) pick(+d.select);
+        else if ("step" in d) {
+          const p = P[+d.step],
+            f = +d.from;
+          historyDocs.push(f);
+          detail(p[0] == f ? p[1] : p[0], +d.step);
+        } else if ("back" in d) {
+          const f = historyDocs.pop();
+          detail(f);
+        } else if ("idx" in d) {
+          $(".listcol").scrollIntoView({ block: "start" });
+          if (innerWidth <= 840) html("#detail", "");
+        } else if ("img" in d) {
+          const list = ("owner" in d ? D[+d.owner][9] : [d.img]).filter((h) => M[h].src);
+          lightbox(
+            list.map((h) => [h, "原文件"]),
+            list.indexOf(d.img),
+          );
+        }
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key != "ArrowLeft" && e.key != "ArrowRight") return;
+        if (["INPUT", "SELECT"].includes(document.activeElement.tagName)) return;
+        const dx = e.key == "ArrowLeft" ? -1 : 1;
+        if (zoom.open) lightbox(gallery, zoompos + dx);
+        else if (section == "home" && C) {
+          const n = C.stories[story].photos.length;
+          if (n) selectPhoto((photo + n + dx) % n);
+        }
+      });
+      async function init() {
+        const raw = atob($("#blob").textContent.trim()),
+          bytes = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+        $("#blob").remove();
+        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+        X = await new Response(stream).json();
+        D = X.docs;
+        P = X.pairs;
+        S = X.stats;
+        C = X.curated;
+        M = X.images;
+        links = D.map(() => []);
+        const order = Object.keys(levels),
+          rank = (p) => order.indexOf(P[p][2]);
+        P.forEach(([a, b, g, t, join], j) => {
+          links[a].push(j);
+          links[b].push(j);
+          if (join) cross.push(j);
+        });
+        const priority = (j) => {
+          const [a, b, , keys] = P[j],
+            common = keys.filter((t) => D[a][8]?.[t]?.[1] === "title" && D[b][8]?.[t]?.[1] === "title");
+          return 4 * common.length + Number(!!D[a][9]) + Number(!!D[b][9]) + Number(!!D[a][4]);
+        };
+        const sort = (a, b) =>
+          rank(a) - rank(b) || P[b][3].length - P[a][3].length || priority(b) - priority(a);
+        cross.sort(sort);
+        links.forEach((l) => l.sort(sort));
+        searchTerms = D.map((d) =>
+          lower([d[0], d[2], ...Object.entries(d[8] || {}).flatMap(([k, v]) => [k, v[2]])].join(" ")),
+        );
+        $("#stamp").textContent = C.label + "　内部";
+        $("#total").textContent = nf(S.articles) + " 条资料　/　" + nf(S.pairs) + " 条新旧关联";
+        if (!C.stories.length) {
+          $('.topnav [data-nav="home"]').hidden = true;
+        }
+        navigate(
+          location.hash == "#news"
+            ? "news"
+            : location.hash == "#links"
+              ? "cross"
+              : location.hash == "#library"
+                ? "all"
+                : location.hash == "#comparison"
+                  ? "check"
+                  : "home",
+        );
+        document.documentElement.dataset.ready = "1";
+      }
+      init().catch((e) => {
+        root.textContent = "索引打开失败，请在支持本地解压的新版浏览器中查看。" + String(e);
+        console.error(e);
+      });
+    </script>
+  </body>
+</html>

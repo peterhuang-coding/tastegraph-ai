@@ -36,6 +36,7 @@ from urllib.parse import quote, urlparse, urlsplit, urlunsplit
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR))
+from taste_graph_ai.source_lab.frontier import balanced, fifo
 from taste_graph_ai.services.provenance import (
     classify_page, ensure_provenance_schema, is_site_asset,
     link_downloaded_image, save_image_provenance,
@@ -259,6 +260,8 @@ def stage_crawl(args, run, con) -> dict:
            "--duration-hours", str(args.duration_hours),
            "--rate-limit", str(args.rate_limit),
            "--max-discovered", str(args.max_discovered)]
+    if getattr(args, "selection", "fifo") == "balanced":
+        cmd.append("--article-images")
     print(f"[ingest] crawl: {' '.join(cmd)}")
     try:
         r = subprocess.run(cmd, cwd=str(BASE_DIR), timeout=args.crawl_timeout)
@@ -344,23 +347,90 @@ def stage_persist(con, sources, run, loop_dirs, ctx) -> dict:
     return {"discovered": discovered}
 
 
-def stage_download(con, run, max_items: int) -> dict:
+def selection_binding(row):
+    """Bind an approved candidate to its exact source, page and asset, including query."""
+    return hashlib.sha256(json.dumps(tuple(row[:4]), separators=(",", ":")).encode()).hexdigest()
+
+
+def stage_download(con, run, max_items: int, selection="fifo") -> dict:
     """download：消费持久 backlog。--max 只限本次量；item 级失败计数。"""
     ensure_provenance_schema(con)
     sources = con.execute("SELECT id, url FROM sources").fetchall()
     downloaded = inserted = 0
     transient = permanent = 0
-    rows = con.execute(
-        "SELECT id, source_id, page_url, image_url, alt_text, attempt_count "
-        "FROM ingestion_items WHERE status IN ('discovered','failed') "
-        "AND attempt_count < ? ORDER BY created_at LIMIT ?",
-        (MAX_ATTEMPTS, max_items),
-    ).fetchall()
+    metrics = {}
+    if selection == "fifo":
+        rows = fifo(con, max_items, MAX_ATTEMPTS)
+    elif selection == "balanced":
+        from taste_graph_ai.source_lab.daily import DailyReader
+        stages = run.setdefault("stages", {})
+        if "balanced_plan" not in stages:
+            plan = balanced(con, max_items, datetime.now(timezone.utc), MAX_ATTEMPTS)
+            stages["balanced_plan"] = {
+                "ids": [row[0] for row in plan.rows],
+                "bindings": [selection_binding(row) for row in plan.rows],
+                "cursor": 0,
+                "filters": plan.stats,
+            }
+        ledger = stages["balanced_plan"]
+        # Resume a frozen list. A crash after reserving a slot costs that slot;
+        # it cannot increase the original limit or replay an uncertain request.
+        if not 0 <= max_items <= 400:
+            raise ValueError("balanced budget must be 0–400")
+        ids = ledger["ids"][:max_items]
+        if "id" in run:
+            save_run(con, run)
+        rows = []
+        recovered = drift = 0
+        bindings = ledger.get("bindings", [])
+        for pos, iid in enumerate(ids):
+            row = con.execute(
+                "SELECT id,source_id,page_url,image_url,alt_text,attempt_count,status "
+                "FROM ingestion_items WHERE id=?", (iid,)
+            ).fetchone()
+            if not row or pos >= len(bindings) or bindings[pos] != selection_binding(row):
+                drift += 1
+                continue
+            if pos < ledger["cursor"] and row[6] == "downloaded":
+                recovered += 1
+            if pos >= ledger["cursor"] and row and row[6] in ("discovered","failed") and row[5] < MAX_ATTEMPTS:
+                rows.append((pos, row[:6]))
+        metrics = {**ledger["filters"], "selected": len(ids), "held": drift, "changed": drift,
+                   "already_inserted": recovered, "resume_cursor": ledger["cursor"]}
+        reader = DailyReader.for_selected([row for _,row in rows])
+        reader.blocked.update(ledger.get("paused_hosts", []))
+        reader.budget = min(reader.budget, max(0, 400 - ledger.get("requests_reserved", 0)))
+    else:
+        raise ValueError("Unknown queue selection")
     for row in rows:
+        if selection == "balanced":
+            pos, row = row
+            ledger["cursor"] = pos + 1
+            def checkpoint():
+                if "id" in run:
+                    con.execute("UPDATE crawl_runs SET stages_json=? WHERE id=?",
+                                (json.dumps(stages),run["id"]))
+                    con.commit()
+            checkpoint()
         item_id, source_id, page_url, url, alt, attempts = row
         # Backlog may contain stale/orphan IDs from an older producer. Resolve only
         # the item being consumed; never rewrite existing images or global data.
-        source_id = resolve_source(page_url, sources)
+        resolved = resolve_source(page_url, sources)
+        if selection == "balanced":
+            current = con.execute(
+                "SELECT id,source_id,page_url,image_url,alt_text,attempt_count,status "
+                "FROM ingestion_items WHERE id=?", (item_id,)
+            ).fetchone()
+            if not current or tuple(current[:6]) != tuple(row) or current[6] not in ("discovered", "failed"):
+                metrics["held"] += 1
+                metrics["changed"] += 1
+                continue
+            if not resolved or resolved != source_id or not con.execute(
+                "SELECT 1 FROM sources WHERE id=? AND status='approved'", (resolved,)
+            ).fetchone() or not reader.has_capacity(url):
+                metrics["held"] += 1
+                continue
+        source_id = resolved
         uid = _md5(_norm_url(url))
         if con.execute("SELECT COUNT(*) FROM images WHERE id = ?", (uid,)).fetchone()[0]:
             link_downloaded_image(con, uid, uid)
@@ -373,18 +443,40 @@ def stage_download(con, run, max_items: int) -> dict:
         dest = IMAGES_DIR / f"{uid}{ext}"
         if not dest.exists():
             try:
-                # Encode transport only; retain original URL for identity/provenance.
-                parts = urlsplit(url)
-                request_url = urlunsplit((parts.scheme, parts.netloc,
-                    quote(parts.path, safe="/%:@!$&'()*+,;="),
-                    quote(parts.query, safe="/?%:@!$&'()*+,;="), parts.fragment))
-                req = urllib.request.Request(request_url, headers={"User-Agent": UA, "Referer": "https://www.google.com/"})
-                with urllib.request.urlopen(req, timeout=15) as resp:
-                    data = resp.read()
+                if selection == "balanced":
+                    # Count both the document and robots before transport. An
+                    # interrupted slot keeps its reservation across resume.
+                    reserved = 1 if urlsplit(url).hostname in reader.robot else 2
+                    ledger["requests_reserved"] = ledger.get("requests_reserved", 0) + reserved
+                    checkpoint()
+                    before = reader.budget
+                    try:
+                        data = reader.image(url)
+                    finally:
+                        ledger["requests_reserved"] += before - reader.budget - reserved
+                        ledger["paused_hosts"] = sorted(reader.blocked)
+                        checkpoint()
+                else:
+                    # Encode transport only; retain original URL for identity/provenance.
+                    parts = urlsplit(url)
+                    request_url = urlunsplit((parts.scheme, parts.netloc,
+                        quote(parts.path, safe="/%:@!$&'()*+,;="),
+                        quote(parts.query, safe="/?%:@!$&'()*+,;="), parts.fragment))
+                    req = urllib.request.Request(request_url, headers={"User-Agent": UA, "Referer": "https://www.google.com/"})
+                    with urllib.request.urlopen(req, timeout=15) as resp:
+                        data = resp.read()
                 if len(data) < 2000:
                     raise OSError("body too small (<2000B)")
-                dest.write_bytes(data)
+                if selection == "balanced":
+                    # Never overwrite a pre-existing or unverified orphan.
+                    with dest.open("xb") as f:
+                        f.write(data)
+                else:
+                    dest.write_bytes(data)
             except Exception as e:
+                if selection == "balanced" and reader.deferred(e):
+                    metrics["held"] += 1
+                    continue
                 attempts += 1
                 # Access refusals and missing resources need review, not retries.
                 terminal_http = isinstance(e, HTTPError) and e.code in (401, 403, 404, 410)
@@ -395,10 +487,13 @@ def stage_download(con, run, max_items: int) -> dict:
                 con.execute(
                     "UPDATE ingestion_items SET status=?, attempt_count=?, "
                     "last_error=?, updated_at=? WHERE id=?",
-                    ('skipped' if terminal_http else 'failed', attempts, str(e)[:200], now_iso(), item_id),
+                    ('skipped' if terminal_http or attempts >= MAX_ATTEMPTS else 'failed', attempts, str(e)[:200], now_iso(), item_id),
                 )
                 con.commit()
                 continue
+        elif selection == "balanced":
+            metrics["held"] += 1
+            continue
         # Preserve downloaded source bytes; any platform conversion belongs in a separate export.
         # 内容 checksum 去重（契约 §1：规范化 URL + 内容 checksum）
         try:
@@ -434,13 +529,21 @@ def stage_download(con, run, max_items: int) -> dict:
                         (now_iso(), item_id))
         con.commit()
         time.sleep(1.2)  # 礼貌间隔
-    con.execute(
-        "UPDATE ingestion_items SET status='skipped' WHERE status='failed' AND attempt_count >= ?",
-        (MAX_ATTEMPTS,),
-    )
+    if selection == "fifo":
+        con.execute(
+            "UPDATE ingestion_items SET status='skipped' WHERE status='failed' AND attempt_count >= ?",
+            (MAX_ATTEMPTS,),
+        )
     con.commit()
-    return {"downloaded": downloaded, "inserted": inserted,
-            "transient_failed": transient, "permanent_failed": permanent}
+    result = {"downloaded": downloaded, "inserted": inserted,
+              "transient_failed": transient, "permanent_failed": permanent}
+    if selection == "balanced":
+        result["selection"] = {
+            **metrics, "mode": "balanced", "network_requests": len(reader.log),
+            "reserved_across_resume": ledger.get("requests_reserved", 0),
+            "paused_hosts": len(reader.blocked),
+        }
+    return result
 
 
 def stage_pack(con, args) -> dict:
@@ -498,6 +601,8 @@ def main() -> int:
                     choices=["all", "discover", "ingest", "crawl", "persist", "download", "pack", "summary"],
                     help="all=全链路；discover=抓取并持久化；ingest=抓取、持久化并下载；其余用于短跑调试")
     ap.add_argument("--max", type=int, default=400, help="下载阶段单次最多处理 item 数")
+    ap.add_argument("--selection", choices=("fifo", "balanced"), default="fifo",
+                    help="balanced 在既有日预算内交替选取新线索与旧库存，仅用已批准来源")
     ap.add_argument("--duration-hours", type=float, default=4)
     ap.add_argument("--rate-limit", type=int, default=400)
     ap.add_argument("--max-discovered", type=int, default=200)
@@ -505,6 +610,8 @@ def main() -> int:
     ap.add_argument("--force", action="store_true",
                     help="当天已成功也强制重跑（默认成功日跳过，重启不补跑）")
     args = ap.parse_args()
+    if args.selection == "balanced" and not 0 <= args.max <= 400:
+        ap.error("balanced requires --max between 0 and 400")
     requested_stage = args.stage
 
     # ── 运行锁：已有实例立即退出 ──
@@ -577,6 +684,14 @@ def main() -> int:
         }
         print(f"[ingest] 新 run: {run['id']}")
     stages = run["stages"]
+    if "balanced_plan" in stages or "balanced_limit" in stages:
+        args.selection = "balanced"
+    if args.selection == "balanced":
+        # Persist the original ceiling even when interrupted before discovery.
+        initial = stages.setdefault("balanced_limit", args.max)
+        if not 0 <= initial <= 400 or args.max < 0:
+            raise ValueError("invalid balanced run limit")
+        args.max = min(initial, args.max)
     save_run(con, run)
 
     # ── 关联 job_runs（scheduler 预建行或本进程自建）──
@@ -631,7 +746,15 @@ def main() -> int:
 
     # ── download（crawl 成功/partial 且 persist 有产出后消费 backlog）──
     if args.stage in ("all", "ingest", "download") and args.stage != "summary":
-        out = stage_download(con, run, args.max)
+        if args.selection == "balanced" and stages.get("download") == "done":
+            if "download_selection" in stages:
+                ctx["selection"] = stages["download_selection"]
+            out = dict(downloaded=0, inserted=0, transient_failed=0, permanent_failed=0)
+        else:
+            out = stage_download(con, run, args.max, args.selection)
+            if "selection" in out:
+                ctx["selection"] = stages["download_selection"] = out["selection"]
+                run["images_downloaded"] = out["selection"]["already_inserted"]
         run["images_downloaded"] += out["downloaded"]
         print(f"[ingest] download: 下载 {out['downloaded']}，入库 {out['inserted']}，"
               f"临时失败 {out['transient_failed']}，永久失败 {out['permanent_failed']}")
@@ -684,6 +807,8 @@ def main() -> int:
         "finished_at": run["finished_at"],
         "error_summary": run["error_summary"],
     }
+    if "selection" in ctx:
+        summary["download_selection"] = ctx["selection"]
     STATUS_PATH.write_text(json.dumps(summary, ensure_ascii=False, indent=2),
                            encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False, indent=2))

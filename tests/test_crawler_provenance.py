@@ -323,3 +323,123 @@ def test_download_encodes_transport_but_preserves_source_url(con, tmp_path, monk
     assert requested == [transport]
     assert con.execute('SELECT url FROM images').fetchone()[0] == original
     assert con.execute('SELECT image_url FROM ingestion_items').fetchone()[0] == original
+
+
+def test_balanced_reserves_before_network_and_resumes_without_replay(con, tmp_path, monkeypatch):
+    """Test the real stage and migrations, with transport replaced by a fake."""
+    from taste_graph_ai.source_lab.daily import DailyReader
+    con.execute("ALTER TABLE sources ADD COLUMN status TEXT DEFAULT 'approved'")
+    dest = tmp_path / "isolated"
+    dest.mkdir()
+    monkeypatch.setattr(ingest, "IMAGES_DIR", dest)
+    monkeypatch.setattr(ingest.time, "sleep", lambda t: None)
+    record = {"status": "fetched", "url": "https://design.example/works/test",
+              "images": [{"url": f"https://media.example/unique-{n}.jpg", "alt":"chair"}
+                         for n in range(4)]}
+    persist_record(con, tmp_path, monkeypatch, record)
+    run = dict(id="run-fixture", scheduled_for=ingest.now_iso(), started_at=ingest.now_iso(),
+               finished_at=None, status="running", pages_attempted=0, pages_fetched=0,
+               pages_failed=0, images_discovered=4, images_downloaded=0, backlog_count=4,
+               error_summary="", stages={})
+    calls = []
+
+    def fetch(reader, url):
+        calls.append(url)
+        persisted = ingest.run_row(con, run["id"])["stages"]["balanced_plan"]
+        assert persisted["cursor"] == len(calls)
+        assert persisted["requests_reserved"] >= 2
+        reader.budget -= 2
+        if len(calls)==2:
+            raise KeyboardInterrupt("simulate process interruption")
+        return (url.encode() + b"valid-test-payload") * 100
+
+    monkeypatch.setattr(DailyReader, "image", fetch)
+    with pytest.raises(KeyboardInterrupt):
+        ingest.stage_download(con, run, 3, "balanced")
+    assert len(calls) == 2
+    resume = ingest.run_row(con, run["id"])
+    assert len(resume["stages"]["balanced_plan"]["ids"]) == 3
+    result = ingest.stage_download(con,resume,400,"balanced")
+    assert result["selection"]["already_inserted"] == 1
+    assert result["downloaded"] == 1
+    assert len(set(calls)) == len(calls) == 3
+    assert len(list(dest.iterdir())) == 2
+    assert con.execute("SELECT count(*) FROM images").fetchone()[0] == 2
+    assert con.execute("SELECT count(*) FROM ingestion_items WHERE status='discovered'").fetchone()[0] == 2
+    assert ingest.stage_download(con,ingest.run_row(con,run["id"]),400,"balanced")["downloaded"] == 0
+    assert len(calls)==3
+
+
+def test_balanced_reader_rechecks_source_and_request_budget(con, tmp_path, monkeypatch):
+    from taste_graph_ai.source_lab.daily import DailyReader
+    con.execute("ALTER TABLE sources ADD COLUMN status TEXT DEFAULT 'approved'")
+    persist_record(con,tmp_path,monkeypatch,
+                   {"status":"fetched","url":"https://design.example/works/test",
+                    "images":[{"url":"https://media.example/media.jpg","alt":"chair"}]})
+    row = con.execute("select id,source_id,page_url,image_url from ingestion_items").fetchone()
+    run = {"stages":{"balanced_plan":{"ids":[row[0]], "cursor":0, "filters":{},
+                                      "bindings":[ingest.selection_binding(row)],
+                                      "requests_reserved":399}}}
+    monkeypatch.setattr(DailyReader,"image",lambda *args:pytest.fail("No request allowed"))
+    assert ingest.stage_download(con,run,400,"balanced")["selection"]["held"] == 1
+    con.execute("UPDATE sources SET status='rejected'")
+    run["stages"]["balanced_plan"].update(cursor=0,requests_reserved=0)
+    assert ingest.stage_download(con,run,400,"balanced")["selection"]["held"] == 1
+    con.execute("UPDATE sources SET status='approved'")
+    con.execute("UPDATE ingestion_items SET image_url=image_url || '?version=changed'")
+    run["stages"]["balanced_plan"].update(cursor=0)
+    changed = ingest.stage_download(con,run,400,"balanced")["selection"]
+    assert changed["held"] == changed["changed"] == 1
+    assert con.execute("SELECT attempt_count FROM ingestion_items").fetchone()[0] == 0
+
+
+def test_balanced_400_slot_transport_with_repeated_original(con, tmp_path, monkeypatch):
+    """Two origins share a 400-request budget. All synthetic images have identical bytes."""
+    import base64
+    import httpx
+    from taste_graph_ai.source_lab import transport
+    from taste_graph_ai.source_lab.daily import DailyReader
+
+    con.execute("ALTER TABLE sources ADD COLUMN status TEXT DEFAULT 'approved'")
+    payload = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    ) + b"fixture" * 300
+    dest = tmp_path / "shadow"
+    dest.mkdir()
+    monkeypatch.setattr(ingest, "IMAGES_DIR", dest)
+    monkeypatch.setattr(ingest.time, "sleep", lambda t: None)
+    monkeypatch.setattr(transport.socket, "getaddrinfo",
+                        lambda *a, **kw: [(None, None, None, None, ("8.8.8.8", 443))])
+    persist_record(con, tmp_path, monkeypatch, {
+        "status": "fetched", "url": "https://design.example/archive/one",
+        "images": [{"url": f"https://cdn{n%2}.example/scene-{n}.png", "alt": "scene"}
+                   for n in range(400)],
+    })
+    assert con.execute("SELECT count(*) FROM ingestion_items").fetchone()[0] == 400
+    calls = []
+    ticks = [0]
+
+    def reply(req):
+        calls.append(str(req.url))
+        if req.url.path == "/robots.txt":
+            return httpx.Response(200, content=b"User-agent: *\nAllow: /", headers={"content-type":"text/plain"})
+        return httpx.Response(200, content=payload, headers={"content-type":"image/png"})
+
+    with httpx.Client(transport=httpx.MockTransport(reply)) as client:
+        def fake_reader(cls, rows):
+            return cls({"cdn0.example", "cdn1.example"}, budget=400, client=client,
+                       clock=lambda: ticks[0], sleep=lambda t: ticks.__setitem__(0, ticks[0] + t))
+        monkeypatch.setattr(DailyReader, "for_selected", classmethod(fake_reader))
+        run = {"stages": {}}
+        r = ingest.stage_download(con, run, 400, "balanced")
+        assert r["selection"]["network_requests"] == r["selection"]["reserved_across_resume"] == 400
+        assert len(calls) == len(set(calls)) == 400
+        assert sum(url.endswith("/robots.txt") for url in calls) == 2
+        assert r["downloaded"] == r["inserted"] == 1
+        assert r["selection"]["held"] == 2
+        assert dict(con.execute("SELECT status,count(*) FROM ingestion_items GROUP BY status")) == {
+            "downloaded": 1, "skipped": 397, "discovered": 2
+        }
+        assert len(list(dest.iterdir())) == 1
+        assert ingest.stage_download(con, run, 400, "balanced")["selection"]["network_requests"] == 0
+        assert len(calls) == 400
